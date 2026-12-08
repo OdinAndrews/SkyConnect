@@ -146,7 +146,7 @@ The final portfolio records the observed results of the 31-test run. `pytest -s`
 
 ## 6. AI-generated defects found and fixed (Part 7)
 
-These came up while Claude generated and tested this code. They are real problems in AI output, so they're fair to use. Add your own as you prompt further.
+These came up while Claude generated and tested this code. Each was a real problem in AI output.
 
 1. **Login silently broke every form.** The generated login handler cleared the session (correct, to prevent session fixation) but in doing so deleted the CSRF token. The first POST after signing in had no token. *Why it mattered:* 18 of 28 tests failed, and in a browser the first action after login could fail. *Fix:* issue a fresh CSRF token at login. *Result:* all tests pass.
 2. **Misleading transaction code.** One route wrapped an audit write in `with conn:`. With the database in autocommit mode, that does **not** start a transaction, so the code looked atomic but wasn't. A no-op `with get_db(): pass` was also left in the role check. *Fix:* use the explicit `transaction()` helper and delete the dead code.
