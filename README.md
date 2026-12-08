@@ -8,7 +8,22 @@ A working local prototype of the **passenger disruption and rebooking workflow**
 
 All data is synthetic. No real passengers, employees or airline systems are involved.
 
-The [final portfolio](docs/SkyConnect-Final-Portfolio.pdf) includes the rubric evidence and demo checklist. The [editable diagrams](docs/final-diagrams.md) and [product backlog, sprint plan, timeline and budget](docs/final-planning.md) are available separately.
+## Submission contents
+
+Everything for the group submission is in this repository.
+
+| Required deliverable | Location |
+|---|---|
+| Final Portfolio PDF (includes the AI Development Declaration) | [docs/SkyConnect-Final-Portfolio.pdf](docs/SkyConnect-Final-Portfolio.pdf) |
+| Application source code | [skyconnect/](skyconnect/), [run.py](run.py), [tests/](tests/) |
+| Instructions for running the application | [Section 1 below](#1-running-it) |
+| Editable diagrams: prototype (Mermaid) | [docs/final-diagrams.md](docs/final-diagrams.md) (renders as pictures on GitHub; editable as text) |
+| Editable diagrams: Assignment 3 architecture (draw.io) | [docs/diagrams/assignment3/](docs/diagrams/assignment3/) (`.drawio` sources plus `.png` exports) |
+| Product backlog, sprint plan, timeline and budget | [docs/final-planning.md](docs/final-planning.md) |
+| Revised earlier work | [docs/previous-assignments/](docs/previous-assignments/) |
+| Prototype screenshots | [docs/screenshots/](docs/screenshots/) |
+
+Each team member submits a peer evaluation separately, and the team keeps a backup copy in Teams.
 
 ---
 
