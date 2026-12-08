@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}My trips{% endblock %}
+{% block content %}
+<h1>My trips</h1>
+
+{% for i in itineraries %}
+<section class="card trip status-{{ i.status|lower }}">
+  <div class="trip-head">
+    <div>
+      <div class="route">{{ i.origin }} → {{ i.destination }}</div>
+      <div class="muted">Flight {{ i.flight_number }} · {{ i.flight_date }} · Booking {{ i.booking_ref }}</div>
+    </div>
+    <span class="badge badge-{{ i.status|lower }}">{{ i.status }}{% if i.status == 'DELAYED' %} {{ i.delay_minutes }} min{% endif %}</span>
+  </div>
+  <dl class="facts">
+    <div><dt>Scheduled</dt><dd>{{ i.sched_dep[11:16] }}</dd></div>
+    <div><dt>Estimated</dt><dd>{{ '—' if i.status == 'CANCELLED' else i.est_dep[11:16] }}</dd></div>
+    <div><dt>Gate</dt><dd>{{ i.gate }}</dd></div>
+  </dl>
+  {% if eligible[i.booking_ref] %}
+    <a class="button primary" href="{{ url_for('main.alternatives', booking_ref=i.booking_ref) }}">See alternative flights</a>
+  {% endif %}
+</section>
+{% else %}
+<p>You have no upcoming trips.</p>
+{% endfor %}
+
+<h2>Notifications</h2>
+{% if notifications %}
+<ul class="notes">
+  {% for n in notifications %}
+  <li><time>{{ n.delivered_at[:19]|replace('T', ' ') }} UTC</time> {{ n.message }}</li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">No notifications yet.</p>{% endif %}
+
+{% if requests %}
+<h2>Rebooking requests</h2>
+<table>
+  <tr><th>Booking</th><th>New flight</th><th>Status</th><th>Detail</th><th></th></tr>
+  {% for r in requests %}
+  <tr>
+    <td>{{ r.booking_ref }}</td><td>{{ r.to_flight_number }}</td>
+    <td><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
+    <td>{{ r.detail }}</td>
+    <td><a href="{{ url_for('main.rebooking_status', request_id=r.request_id) }}">View</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Flight board{% endblock %}
+{% block content %}
+<h1>Operations Control Center</h1>
+
+<div class="panels">
+  <section class="card">
+    <h2>Notification timeliness</h2>
+    {% if stats.count %}
+      <p class="big">{{ stats.within_90s_pct }}%</p>
+      <p class="muted">of {{ stats.count }} notifications delivered within 90 s · p95 {{ stats.p95_ms }} ms · max {{ stats.max_ms }} ms</p>
+    {% else %}<p class="muted">No notifications sent yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Mock Sabre (failure injection)</h2>
+    <p>Mode: <strong>{{ sabre_mode }}</strong> · circuit breaker: <strong>{{ breaker }}</strong></p>
+    <form method="post" action="{{ url_for('main.ops_sabre_mode') }}" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <select name="mode" aria-label="Sabre mode">
+        {% for m in ['normal', 'timeout', 'down'] %}<option value="{{ m }}" {{ 'selected' if m == sabre_mode }}>{{ m }}</option>{% endfor %}
+      </select>
+      <button>Set</button>
+    </form>
+    <form method="post" action="{{ url_for('main.ops_reconcile') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button>Reconcile pending rebookings</button>
+    </form>
+  </section>
+</div>
+
+<h2>Flights</h2>
+<table class="board">
+  <tr><th>Flight</th><th>Date</th><th>Route</th><th>Sched.</th><th>Est.</th><th>Gate</th><th>Status</th><th>Pax</th><th>Update (reason required)</th></tr>
+  {% for f in flights %}
+  <tr>
+    <td>{{ f.flight_number }}</td><td>{{ f.flight_date[5:] }}</td>
+    <td>{{ f.origin }}→{{ f.destination }}</td>
+    <td>{{ f.sched_dep[11:16] }}</td>
+    <td>{{ '—' if f.status == 'CANCELLED' else f.est_dep[11:16] }}</td>
+    <td>{{ f.gate }}</td>
+    <td><span class="badge badge-{{ f.status|lower }}">{{ f.status }}{% if f.status == 'DELAYED' %} {{ f.delay_minutes }}m{% endif %}</span></td>
+    <td>{{ f.pax }}</td>
+    <td>
+      {% if f.status != 'CANCELLED' %}
+      <form method="post" action="{{ url_for('main.ops_update', flight_id=f.flight_id) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="version" value="{{ f.source_version }}">
+        <select name="action" aria-label="Action">
+          <option value="delay">Delay (total min)</option>
+          <option value="gate">Gate change</option>
+          <option value="cancel">Cancel</option>
+        </select>
+        <input name="delay_minutes" class="sm" placeholder="min" aria-label="Total delay minutes" inputmode="numeric">
+        <input name="gate" class="sm" placeholder="gate" aria-label="New gate">
+        <input name="reason" placeholder="reason" aria-label="Reason" maxlength="200">
+        <button>Apply</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Recent rebooking requests</h2>
+{% if requests %}
+<table>
+  <tr><th>Request</th><th>Booking</th><th>From → To</th><th>Status</th><th>Sabre ref</th><th>Detail</th></tr>
+  {% for r in requests %}
+  <tr><td>{{ r.request_id[:8] }}</td><td>{{ r.booking_ref }}</td><td>{{ r.from_flight_id }} → {{ r.to_flight_id }}</td>
+      <td><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td><td>{{ r.sabre_ref or '—' }}</td><td>{{ r.detail }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="muted">None yet.</p>{% endif %}
+{% endblock %}

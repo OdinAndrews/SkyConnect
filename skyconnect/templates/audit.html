@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">Append-only record of sign-ins, flight updates and rebooking steps (latest 200).</p>
+<table>
+  <tr><th>#</th><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Entity</th><th>Reason</th><th>Detail</th></tr>
+  {% for a in records %}
+  <tr><td>{{ a.audit_id }}</td><td>{{ a.at[:19]|replace('T', ' ') }}</td><td>{{ a.actor_id }}</td><td>{{ a.action }}</td>
+      <td>{{ a.entity or '' }}</td><td>{{ a.reason or '' }}</td><td class="mono">{{ a.detail }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

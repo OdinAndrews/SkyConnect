@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Alternative flights{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('main.passenger_home') }}">← My trips</a></p>
+<h1>Choose a new flight</h1>
+<p>Your flight <strong>{{ itin.flight_number }}</strong> {{ itin.origin }} → {{ itin.destination }}
+  is <strong>{{ itin.status|lower }}{% if itin.status == 'DELAYED' %} {{ itin.delay_minutes }} minutes{% endif %}</strong>.
+  These flights have seats confirmed live by our reservation system.</p>
+
+{% if sabre_error %}
+  <div class="flash flash-error" role="alert">{{ sabre_error }}</div>
+{% elif not options %}
+  <p>No alternative flights with open seats are available right now. Please contact an agent at the gate or call SkyConnect.</p>
+{% else %}
+<table>
+  <tr><th>Flight</th><th>Date</th><th>Departs</th><th>Arrives (sched.)</th><th>Status</th><th>Seats</th><th></th></tr>
+  {% for o in options %}
+  <tr>
+    <td>{{ o.flight_number }}</td>
+    <td>{{ o.flight_date }}</td>
+    <td>{{ o.est_dep[11:16] }}</td>
+    <td>{{ o.sched_arr[11:16] }}</td>
+    <td><span class="badge badge-{{ o.status|lower }}">{{ o.status }}{% if o.status == 'DELAYED' %} {{ o.delay_minutes }} min{% endif %}</span></td>
+    <td>{{ o.seats }}</td>
+    <td>
+      <form method="post" action="{{ url_for('main.rebook', booking_ref=itin.booking_ref) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="idempotency_key" value="{{ idem_key }}">
+        <input type="hidden" name="to_flight_id" value="{{ o.flight_id }}">
+        <button class="primary">Rebook</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Rebooking {{ req.status|lower }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('main.passenger_home') }}">← My trips</a></p>
+<section class="card narrow status-card status-{{ req.status|lower }}">
+  {% if req.status == 'CONFIRMED' %}
+    <h1>You're rebooked</h1>
+    <p>Booking <strong>{{ req.booking_ref }}</strong> is now on flight <strong>{{ req.to_flight_number }}</strong>,
+      departing {{ req.to_est_dep|replace('T', ' ') }} from gate {{ req.to_gate }}.</p>
+    <p class="muted">Sabre confirmation {{ req.sabre_ref }} · Request {{ req.request_id[:8] }}</p>
+  {% elif req.status == 'PENDING' %}
+    <h1>Waiting for confirmation</h1>
+    <p>Your request to move booking <strong>{{ req.booking_ref }}</strong> to flight
+      <strong>{{ req.to_flight_number }}</strong> has been received but <strong>is not confirmed yet</strong>.
+      Keep your current boarding pass until you get a confirmation notification.</p>
+    <p class="muted">{{ req.detail }} · Request {{ req.request_id[:8] }}</p>
+  {% else %}
+    <h1>Rebooking not completed</h1>
+    <p>{{ req.detail }} Your original booking {{ req.booking_ref }} has not changed.</p>
+    <p><a href="{{ url_for('main.passenger_home') }}">Choose another option</a></p>
+  {% endif %}
+</section>
+{% endblock %}

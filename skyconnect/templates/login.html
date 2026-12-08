@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Sign in</h1>
+  <p class="muted">Passengers and Operations Control Center staff use the same sign-in. What you can see depends on your role.</p>
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="username">Username</label>
+    <input id="username" name="username" required maxlength="64" autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required maxlength="128">
+    <button class="primary">Sign in</button>
+  </form>
+</section>
+{% endblock %}
