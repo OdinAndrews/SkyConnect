@@ -10,11 +10,11 @@ All data is synthetic. No real passengers, employees or airline systems are invo
 
 ## Submission contents
 
-Everything for the group submission is in this repository.
+Everything for the group submission is in this repository except the Final Portfolio PDF, which is submitted separately together with a link to this repository.
 
 | Required deliverable | Location |
 |---|---|
-| Final Portfolio PDF (includes the AI Development Declaration) | [docs/SkyConnect-Final-Portfolio.pdf](docs/SkyConnect-Final-Portfolio.pdf) |
+| Final Portfolio PDF (includes the AI Development Declaration) | Submitted separately |
 | Application source code | [skyconnect/](skyconnect/), [run.py](run.py), [tests/](tests/) |
 | Instructions for running the application | [Section 1 below](#1-running-it) |
 | Editable diagrams: prototype (Mermaid) | [docs/final-diagrams.md](docs/final-diagrams.md) (renders as pictures on GitHub; editable as text) |
