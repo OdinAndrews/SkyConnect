@@ -1,4 +1,5 @@
 """SkyConnect prototype test suite. Test IDs (T1–T8) match the Part 6 test table."""
+import json
 import re
 import sqlite3
 import time
@@ -225,6 +226,44 @@ def test_T5_duplicate_event_dispatch_sends_no_duplicate_notifications(app, clien
     assert db.execute("SELECT COUNT(*) FROM NotificationDelivery").fetchone()[0] == before
 
 
+def test_T5_startup_dispatches_committed_alert_after_interruption(app, db, fid, monkeypatch):
+    import run
+    from skyconnect.db import get_db
+    from skyconnect.services import flight_status
+
+    flight = fid("SC101")
+    with app.app_context():
+        event_id = flight_status.update_status(
+            get_db(), "ops.controller", flight, "cancel", reason="Ground stop",
+            expected_version=1)
+    assert db.execute("SELECT published_at FROM Event WHERE event_id=?", (event_id,)).fetchone()[0] is None
+
+    monkeypatch.setattr(run, "app", app)
+    run.prepare_demo()
+    run.prepare_demo()
+    assert db.execute("SELECT published_at FROM Event WHERE event_id=?", (event_id,)).fetchone()[0]
+    assert db.execute("SELECT COUNT(*) FROM NotificationDelivery WHERE event_id=?",
+                      (event_id,)).fetchone()[0] == 6
+
+
+def test_T5_flight_audit_records_before_and_after_status(client, db, fid):
+    login(client, "ops.controller")
+    flight = fid("SC101")
+    ops_update(client, db, flight, "delay", delay_minutes="120")
+    ops_update(client, db, flight, "cancel")
+
+    rows = db.execute("SELECT detail, actor_id, reason FROM AuditRecord WHERE entity=?"
+                      " ORDER BY audit_id", (flight,)).fetchall()
+    delayed, cancelled = [json.loads(row["detail"]) for row in rows]
+    assert delayed["before"]["status"] == "SCHEDULED"
+    assert delayed["before"]["delay_minutes"] == 0
+    assert delayed["after"]["status"] == "DELAYED"
+    assert delayed["after"]["delay_minutes"] == 120
+    assert cancelled["before"] == delayed["after"]
+    assert cancelled["after"]["status"] == "CANCELLED"
+    assert all(row["actor_id"] == "ops.controller" and row["reason"] for row in rows)
+
+
 # --- T6 Authorization -------------------------------------------------------------
 
 def test_T6_passenger_cannot_use_ops_functions(client, db, fid):
@@ -297,6 +336,33 @@ def test_T7_sabre_timeout_stays_pending_then_reconciles_without_double_booking(
                       ).fetchone()[0] == fid("SC107")
     assert sabre.execute("SELECT seats_available FROM SabreInventory WHERE flight_id=?",
                          (fid("SC107"),)).fetchone()[0] == seats - 1  # exactly one seat used
+
+
+def test_T7_stale_reconciliation_results_leave_confirmation_intact(app, client, db, sabre, fid):
+    from skyconnect.db import get_db
+    from skyconnect.services import rebooking
+
+    delay_sc101(client, db, fid)
+    login(client, "maria.d")
+    key = idem_key(text(client.get("/passenger/booking/QX7RTA/alternatives")))
+    set_sabre(sabre, "timeout")
+    post(client, "/passenger/booking/QX7RTA/rebook",
+         {"to_flight_id": fid("SC107"), "idempotency_key": key})
+    pending = db.execute("SELECT * FROM RebookingRequest").fetchone()
+    assert pending["status"] == "PENDING"
+    sabre_ref = sabre.execute("SELECT sabre_ref FROM SabreExchange WHERE request_id=?",
+                             (pending["request_id"],)).fetchone()[0]
+
+    with app.app_context():
+        conn = get_db()
+        rebooking._confirm(conn, pending, sabre_ref, "ops.controller")
+        rebooking._mark(conn, pending, "PENDING", "Late timeout", "maria.d")
+        rebooking._confirm(conn, pending, sabre_ref, "ops.lead")
+
+    req = db.execute("SELECT status, sabre_ref FROM RebookingRequest").fetchone()
+    assert tuple(req) == ("CONFIRMED", sabre_ref)
+    assert db.execute("SELECT COUNT(*) FROM Event WHERE event_type='RebookingConfirmed'").fetchone()[0] == 1
+    assert db.execute("SELECT COUNT(*) FROM AuditRecord WHERE action='REBOOK_CONFIRMED'").fetchone()[0] == 1
 
 
 def test_T7_sabre_down_shows_message_and_circuit_breaker_opens(app, client, db, sabre, fid):

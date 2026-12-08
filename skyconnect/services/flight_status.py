@@ -99,6 +99,10 @@ def update_status(conn, actor: str, flight_id: str, action: str, *, delay_minute
             event_type, payload = "GateChanged", {"gate": gate, "old_gate": flight["gate"]}
 
         event_id = events.emit(conn, event_type, flight_id, new_version, payload)
+        updated = get_flight(conn, flight_id)
+        fields = ("status", "gate", "delay_minutes", "est_dep")
         audit.record(conn, actor, f"FLIGHT_{action.upper()}", flight_id,
-                     {"version": new_version, **payload, "event_id": event_id}, reason)
+                     {"version": new_version, **payload, "event_id": event_id,
+                      "before": {field: flight[field] for field in fields},
+                      "after": {field: updated[field] for field in fields}}, reason)
     return event_id

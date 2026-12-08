@@ -128,6 +128,8 @@ def request_rebooking(conn, adapter: SabreAdapter, user, booking_ref: str,
 def _submit(conn, adapter: SabreAdapter, request_id: str, actor: str):
     req = conn.execute("SELECT * FROM RebookingRequest WHERE request_id = ?",
                        (request_id,)).fetchone()
+    if req["status"] != "PENDING":
+        return
     try:
         sabre_ref = adapter.exchange(request_id, req["booking_ref"],
                                      req["from_flight_id"], req["to_flight_id"])
@@ -143,20 +145,28 @@ def _submit(conn, adapter: SabreAdapter, request_id: str, actor: str):
 
 def _mark(conn, req, status: str, detail: str, actor: str):
     with transaction(conn):
-        conn.execute("UPDATE RebookingRequest SET status=?, detail=?, updated_at=?"
-                     " WHERE request_id=?", (status, detail, utcnow(), req["request_id"]))
+        changed = conn.execute(
+            "UPDATE RebookingRequest SET status=?, detail=?, updated_at=?"
+            " WHERE request_id=? AND status='PENDING'",
+            (status, detail, utcnow(), req["request_id"]))
+        if not changed.rowcount:
+            return
         audit.record(conn, actor, f"REBOOK_{status}", req["booking_ref"],
                      {"request_id": req["request_id"], "detail": detail})
 
 
 def _confirm(conn, req, sabre_ref: str, actor: str):
     with transaction(conn):
+        changed = conn.execute(
+            "UPDATE RebookingRequest SET status='CONFIRMED', sabre_ref=?,"
+            " detail='Confirmed by Sabre', updated_at=?"
+            " WHERE request_id=? AND status='PENDING'",
+            (sabre_ref, utcnow(), req["request_id"]))
+        if not changed.rowcount:
+            return
         to = conn.execute("SELECT f.flight_number, s.est_dep FROM Flight f JOIN FlightStatus s"
                           " USING (flight_id) WHERE f.flight_id = ?",
                           (req["to_flight_id"],)).fetchone()
-        conn.execute("UPDATE RebookingRequest SET status='CONFIRMED', sabre_ref=?,"
-                     " detail='Confirmed by Sabre', updated_at=? WHERE request_id=?",
-                     (sabre_ref, utcnow(), req["request_id"]))
         conn.execute("UPDATE Itinerary SET flight_id=?, updated_at=? WHERE booking_ref=?",
                      (req["to_flight_id"], utcnow(), req["booking_ref"]))
         events.emit(conn, "RebookingConfirmed", req["booking_ref"], 1, {

@@ -8,6 +8,8 @@ A working local prototype of the **passenger disruption and rebooking workflow**
 
 All data is synthetic. No real passengers, employees or airline systems are involved.
 
+The [final portfolio](docs/SkyConnect-Final-Portfolio.pdf) includes the rubric evidence and demo checklist. The [editable diagrams](docs/final-diagrams.md) and [product backlog, sprint plan, timeline and budget](docs/final-planning.md) are available separately.
+
 ---
 
 ## 1. Running it
@@ -23,7 +25,7 @@ python run.py                      # first run creates the databases with demo d
 
 Open **http://127.0.0.1:5000**.
 
-To reset the demo data at any time, run `python run.py --reset`. Flights are always generated for **tomorrow and the day after**, so the demo never shows departed flights.
+Run `python run.py --reset` before a fresh walkthrough. This replaces the local demo databases with flights for **tomorrow and the day after**. A normal restart preserves existing data and dispatches committed events that were left unpublished.
 
 Run the tests:
 
@@ -44,7 +46,7 @@ python -m pytest -v
 
 ---
 
-## 2. Demo script (covers all 8 required demo items)
+## 2. Demo script
 
 1. **Login, error handling.** Sign in as `maria.d` with a wrong password and you get a generic error. Five wrong attempts lock the account for 15 minutes.
 2. **Role 1: OCC controller.** Sign in as `ops.controller`. On SC101 (tomorrow), choose *Delay*, enter `120`, give the reason `Thunderstorm ground stop`, then click **Apply**. The banner says the event was dispatched, and the timeliness panel updates.
@@ -54,6 +56,8 @@ python -m pytest -v
 6. **Database interaction.** As OCC, open **Audit log**. It shows every step: login, delay, rebook requested, rebook confirmed.
 7. **Authorization.** As `maria.d`, go to `/ops`, which returns 403. As `james.o`, try `/passenger/booking/QX7RTA/alternatives` (Maria's booking), which returns 404.
 8. **Failure handling.** As OCC, set Mock Sabre to `timeout`, then rebook a delayed passenger (for example `lucia.f`). The page says **Waiting for confirmation**, not "confirmed". Then set Sabre back to `normal` and click **Reconcile pending rebookings**. The request confirms, and exactly one seat is used. Setting `down` instead shows the "can't check availability" message. After 3 failures the circuit breaker opens.
+9. **Requirement traceability.** Follow `FR-PP-04` in the matrix below to the rebooking service and the T3 acceptance and T7 reconciliation tests. Show the itinerary and Sabre reference in the UI.
+10. **AI-generated defect.** Show the missing-CSRF-token issue in Section 6, the fresh token issued in `routes.py` at sign-in, and the T3 workflow and T6 CSRF test results.
 
 ---
 
@@ -74,32 +78,32 @@ python -m pytest -v
 | Original (A3) | Problem encountered | Change made | Reason |
 |---|---|---|---|
 | Managed cloud SQL across availability zones | Cloud deployment isn't required, and the demo must run on a laptop | SQLite with WAL and `BEGIN IMMEDIATE` transactions; the schema is portable to PostgreSQL | Keeps ACID behaviour and the same tables with zero setup |
-| Durable message broker (ADR-02) | A broker adds infrastructure without changing what the demo shows | Outbox table + in-process dispatcher | Same guarantees (commit-then-publish, idempotent consumers); the broker is a drop-in later |
+| Durable message broker (ADR-02) | A broker adds infrastructure for a local demo | Outbox table, in-process dispatcher and startup recovery | Preserves commit-before-delivery and deduplication. A broker, scheduled retries and dead-letter handling remain target-design work |
 | Real Sabre APIs | No vendor access | Mock Sabre in a **separate** database, reached only through the adapter | Preserves the two-system boundary, so pending, timeout and reconciliation are real |
 | SSO + MFA for staff | No identity provider for a local demo | Local accounts with hashed passwords and lockout | MFA/SSO stays in the target design (Not Implemented) |
 | Push/SMS/email providers | No provider accounts | In-app messages are stored; email goes to a mock provider that always accepts | Latency and dedup logic are still exercised |
 
-ADR-02 and ADR-05 need a short "implementation note" entry in the decision log, not a new decision. Their intent didn't change; only the local technology did.
+The final portfolio records the local implementation updates to ADR-02 and ADR-05 and summarizes the remaining differences from the target architecture.
 
 ---
 
-## 4. Implementation Traceability Matrix (starter: check IDs against your A2 tables)
+## 4. Implementation Traceability Matrix
 
 | Req ID | Requirement | Feature implemented | Component | Test / evidence | Status |
 |---|---|---|---|---|---|
 | FR-PP-01 | Flight companion view | *My trips* card: status, estimated time, gate | Passenger UI, Flight Status | T3 | Partially Implemented (web, not mobile) |
-| FR-PP-02 | Notify affected passengers | Delay/cancel/gate events notify every passenger on the flight | Notifications, outbox | T3, T5 dedup, T8 | Implemented |
+| FR-PP-02 | Notify affected passengers | Delay, cancel and gate events create notifications for eligible channels | Notifications, outbox | T3, T5 dedup/recovery, T8 | Partially Implemented (in-app and mock email only) |
 | FR-PP-03 | In-app rebooking options | Alternatives page | Rebooking service | T3 | Partially Implemented (no vouchers/lounge) |
 | FR-PP-04 | Rebooking without an agent | Self-service rebook with Sabre confirmation | Rebooking saga, Sabre adapter | T3, T5, T7 | Implemented |
-| FR-PP-06 | Consent | Per-channel opt-in flags drive delivery | Passenger table, Notifications | T3 (channel count) | Partially Implemented (no consent UI) |
+| FR-PP-06 | Granular data-use controls | Seeded per-channel opt-in flags drive delivery | Passenger table, Notifications | T3 (channel count) | Partially Implemented (no controls for personalization or rebooking automation) |
 | FR-PP-07 | Four languages | EN/ES/PT/HT notification templates | Notifications | T3 (Spanish check) | Partially Implemented (UI is English) |
-| FR-FS-02 | Real-time status | OCC flight board, versioned status updates | Flight Status | T4, T5 | Implemented |
-| FR-FS-06 | Manual override with audit | Reason required; actor, old/new and reason are audited | Flight Status, Audit | T4, T5 | Implemented |
+| FR-FS-02 | Real-time status | OCC flight board, versioned status updates | Flight Status | T4, T5 | Partially Implemented (refresh required) |
+| FR-FS-06 | Authorized flight override | Reason required; actor, before/after state, reason and time are audited | Flight Status, Audit | T4, T5 | Partially Implemented (delay, gate and cancellation controls) |
 | FR-DM-01 | Coordinated disruption communication | One OCC action triggers notification + rebooking eligibility | Outbox, Notifications, Rebooking | T3 | Partially Implemented |
 | FR-INT-01 | Sabre integration | Adapter with idempotent exchange, breaker, reconciliation | Sabre adapter (mock) | T7 | Partially Implemented (mock) |
-| NFR-PERF-01 | 95% of alerts within 90 s | Latency measured per delivery and shown on the OCC board | Notifications | T8 (1,006 messages) | Implemented (local scale) |
+| NFR-PERF-01 | ≥95% within 90 s and ≥99% within 120 s at peak load | Latency measured per delivery and shown on the OCC board | Notifications | T8 (1,006 mock deliveries) | Partially Implemented (local benchmark only) |
 | NFR-SEC-03 | RBAC, audit, PII protection | Roles, ownership checks, audit log, hashed passwords | Auth, Audit | T2, T6 | Partially Implemented (no field encryption) |
-| NFR-SAFE-01 | Human override, safe failure | Never shows an unconfirmed booking as confirmed | Rebooking | T7 | Implemented |
+| NFR-SAFE-01 | Permission-controlled override for automated flight decisions | OCC can manually delay, cancel or change the gate with audit evidence | Flight Status, Audit | T5, T6 | Partially Implemented (limited to supported actions) |
 | FR-CM-01/02 | Crew scheduling, Part 117 | — | — | — | Not Implemented (crew workflow out of scope) |
 | NFR-REL-01 | Offline/degraded Miami operation | — | — | — | Not Implemented |
 | NFR-SEC-01 | PCI DSS | — | — | — | Not Implemented (no payments) |
@@ -108,7 +112,7 @@ ADR-02 and ADR-05 need a short "implementation note" entry in the decision log, 
 
 ## 5. Tests (Part 6)
 
-`tests/test_skyconnect.py` has 28 automated tests, named T1–T8 to match the required categories:
+`tests/test_skyconnect.py` has 31 automated tests, named T1–T8 to match the required categories:
 
 | ID | Required test | Tests |
 |---|---|---|
@@ -116,12 +120,12 @@ ADR-02 and ADR-05 need a short "implementation note" entry in the decision log, 
 | T2 | Invalid / unauthorized login | Same generic error for a wrong password and an unknown user; lockout after 5 tries; passwords stored hashed |
 | T3 | Main workflow (**acceptance**) | Given/When/Then: delay → 6 notifications in the right language → alternatives (sold-out flight excluded) → rebook → both databases and seat counts updated → confirmation + audit |
 | T4 | Invalid input | Bad delay values, missing reason, bad gate, HTML/script injection escaped, forged or SQL-injection rebook targets, bad idempotency key |
-| T5 | Database transaction | Stale version rejected with no partial write; a crash mid-transaction rolls back everything; double submit = one request and one seat; redelivered event = no duplicate messages |
+| T5 | Database transaction | Rollback and stale updates; one request and seat after repeat submit; deduplicated delivery; recovery on restart; before/after flight audit |
 | T6 | Authorization | Passenger blocked from OCC pages and actions; passenger can't view or rebook another passenger's booking; anonymous users redirected; POST without a CSRF token rejected |
-| T7 | Error / failure | Sabre timeout → pending → reconcile with no double booking; Sabre down → clear message + circuit breaker; seat lost mid-request → clean failure; 404 page has no stack trace |
+| T7 | Error / failure | Sabre timeout then reconciliation; stale results preserve confirmation; Sabre outage opens breaker; seat loss rejected; safe 404 page |
 | T8 | Non-functional | NFR-PERF-01 with 503 passengers / 1,006 messages; security headers present |
 
-`pytest -v` gives the "actual result" column for the Part 6 table, and `pytest -s` prints the latency figures.
+The final portfolio records the observed results of the 31-test run. `pytest -s` prints the measured notification latency for a new run.
 
 ---
 
