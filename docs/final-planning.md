@@ -51,7 +51,10 @@ The estimate uses two developer roles and one tester role throughout. Developers
 | Development | $20,000 | 200 hours × $100 |
 | Testing | $4,800 | 48 hours × $100 |
 | Management and overhead | $7,440 | 30% × $24,800 |
-| Software and AI tools | $120 | AI-tool allowance. Mermaid and local software licenses are $0 |
-| Cloud and test services | $0 | Local SQLite, mock Sabre and pytest |
+| Software and AI tools | $120 | AI-assistant subscriptions for the project period |
+| Design tools | $0 | draw.io and Mermaid (free) |
+| Testing tools | $0 | pytest and Playwright (open source) |
+| Software licenses | $0 | Python, Flask and SQLite (open source); GitHub free plan |
+| Cloud and test services | $0 | Local SQLite and mock Sabre; no cloud deployment required |
 | Hardware | $0 | Existing laptops |
 | **Total estimated budget** | **$32,360** | Local course prototype |

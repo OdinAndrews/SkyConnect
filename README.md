@@ -144,13 +144,19 @@ The final portfolio records the observed results of the 31-test run. `pytest -s`
 
 ---
 
-## 6. AI-generated defects found and fixed while building (material for Part 7)
+## 6. AI-generated defects found and fixed (Part 7)
 
 These came up while Claude generated and tested this code. They are real problems in AI output, so they're fair to use. Add your own as you prompt further.
 
 1. **Login silently broke every form.** The generated login handler cleared the session (correct, to prevent session fixation) but in doing so deleted the CSRF token. The first POST after signing in had no token. *Why it mattered:* 18 of 28 tests failed, and in a browser the first action after login could fail. *Fix:* issue a fresh CSRF token at login. *Result:* all tests pass.
 2. **Misleading transaction code.** One route wrapped an audit write in `with conn:`. With the database in autocommit mode, that does **not** start a transaction, so the code looked atomic but wasn't. A no-op `with get_db(): pass` was also left in the role check. *Fix:* use the explicit `transaction()` helper and delete the dead code.
 3. **Wrong business assumption in a test.** The acceptance test asserted that flight number "SC105" never appears in the alternatives. But SC105 *on the next day* has seats and is a valid option; only tomorrow's SC105 is sold out. *Fix:* assert on the specific flight ID, not the flight number. *Lesson:* the AI encoded "sold-out flight number" instead of "sold-out flight instance".
+
+Three more defects in the generated code were found in a later Codex review and fixed with regression tests. Each new test fails on the original code (commit c151dff):
+
+4. **A late reconciliation could overwrite a confirmed booking.** *Fix:* status changes are allowed only while a request is still pending. *Test:* `test_T7_stale_reconciliation_results_leave_confirmation_intact`.
+5. **An alert could be lost if the app stopped before sending it.** *Fix:* unsent outbox events are replayed at start-up. *Test:* `test_T5_startup_dispatches_committed_alert_after_interruption`.
+6. **The override audit lacked before and after values**, which FR-FS-06 requires. *Fix:* status, gate, delay and departure are recorded before and after the change. *Test:* `test_T5_flight_audit_records_before_and_after_status`.
 
 ---
 
