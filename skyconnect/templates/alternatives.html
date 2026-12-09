@@ -12,17 +12,17 @@
 {% elif not options %}
   <p>No alternative flights with open seats are available right now. Please contact an agent at the gate or call SkyConnect.</p>
 {% else %}
-<table>
+<table class="stack">
   <tr><th>Flight</th><th>Date</th><th>Departs</th><th>Arrives (sched.)</th><th>Status</th><th>Seats</th><th></th></tr>
   {% for o in options %}
   <tr>
-    <td>{{ o.flight_number }}</td>
-    <td>{{ o.flight_date }}</td>
-    <td>{{ o.est_dep[11:16] }}</td>
-    <td>{{ o.sched_arr[11:16] }}</td>
-    <td><span class="badge badge-{{ o.status|lower }}">{{ o.status }}{% if o.status == 'DELAYED' %} {{ o.delay_minutes }} min{% endif %}</span></td>
-    <td>{{ o.seats }}</td>
-    <td>
+    <td data-label="Flight">{{ o.flight_number }}</td>
+    <td data-label="Date">{{ o.flight_date }}</td>
+    <td data-label="Departs">{{ o.est_dep[11:16] }}</td>
+    <td data-label="Arrives">{{ o.sched_arr[11:16] }}</td>
+    <td data-label="Status"><span class="badge badge-{{ o.status|lower }}">{{ o.status }}{% if o.status == 'DELAYED' %} {{ o.delay_minutes }} min{% endif %}</span></td>
+    <td data-label="Seats">{{ o.seats }}</td>
+    <td class="action">
       <form method="post" action="{{ url_for('main.rebook', booking_ref=itin.booking_ref) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="idempotency_key" value="{{ idem_key }}">

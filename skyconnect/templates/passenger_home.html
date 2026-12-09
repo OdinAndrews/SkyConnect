@@ -36,13 +36,13 @@
 
 {% if requests %}
 <h2>Rebooking requests</h2>
-<table>
+<table class="stack">
   <tr><th>Booking</th><th>New flight</th><th>Status</th><th>Detail</th><th></th></tr>
   {% for r in requests %}
   <tr>
-    <td>{{ r.booking_ref }}</td><td>{{ r.to_flight_number }}</td>
-    <td><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
-    <td>{{ r.detail }}</td>
+    <td data-label="Booking">{{ r.booking_ref }}</td><td data-label="New flight">{{ r.to_flight_number }}</td>
+    <td data-label="Status"><span class="badge badge-{{ r.status|lower }}">{{ r.status }}</span></td>
+    <td data-label="Detail">{{ r.detail }}</td>
     <td><a href="{{ url_for('main.rebooking_status', request_id=r.request_id) }}">View</a></td>
   </tr>
   {% endfor %}

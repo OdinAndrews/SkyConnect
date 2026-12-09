@@ -71,3 +71,22 @@ main { max-width: 1400px; }
 table.board .row { flex-wrap: nowrap; margin: 0; }
 table.board input[name=reason] { width: 170px; }
 table.board td { white-space: nowrap; }
+
+/* Phone layout (FR-PP-01): passenger pages must work on a 380-pixel screen. */
+@media (max-width: 600px) {
+  main { padding: 16px 12px 32px; }
+  .topbar { flex-wrap: wrap; gap: 6px 14px; padding: 10px 12px; }
+  .brand span { display: none; }
+  .topbar nav { flex: 1 1 auto; }
+  .who { flex-basis: 100%; justify-content: space-between; }
+  h1 { font-size: 22px; }
+  .route { font-size: 19px; }
+  .trip-head { flex-direction: column; gap: 6px; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack { border: 0; background: none; }
+  table.stack tr:first-child { display: none; }
+  table.stack tr { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; padding: 6px 4px; }
+  table.stack td { border: 0; padding: 4px 10px; display: flex; justify-content: space-between; gap: 12px; }
+  table.stack td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 13px; }
+  table.stack td.action form, table.stack td.action button { width: 100%; }
+}
