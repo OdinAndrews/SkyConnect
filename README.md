@@ -127,7 +127,7 @@ The final portfolio records the local implementation updates to ADR-02 and ADR-0
 
 ## 5. Tests (Part 6)
 
-`tests/test_skyconnect.py` has 31 automated tests, named T1–T8 to match the required categories:
+`tests/test_skyconnect.py` has 38 automated tests, named T1–T8 to match the required categories:
 
 | ID | Required test | Tests |
 |---|---|---|
@@ -135,12 +135,12 @@ The final portfolio records the local implementation updates to ADR-02 and ADR-0
 | T2 | Invalid / unauthorized login | Same generic error for a wrong password and an unknown user; lockout after 5 tries; passwords stored hashed |
 | T3 | Main workflow (**acceptance**) | Given/When/Then: delay → 6 notifications in the right language → alternatives (sold-out flight excluded) → rebook → both databases and seat counts updated → confirmation + audit |
 | T4 | Invalid input | Bad delay values, missing reason, bad gate, HTML/script injection escaped, forged or SQL-injection rebook targets, bad idempotency key |
-| T5 | Database transaction | Rollback and stale updates; one request and seat after repeat submit; deduplicated delivery; recovery on restart; before/after flight audit |
-| T6 | Authorization | Passenger blocked from OCC pages and actions; passenger can't view or rebook another passenger's booking; anonymous users redirected; POST without a CSRF token rejected |
+| T5 | Database transaction | Rollback and stale updates; one request and seat after repeat submit; deduplicated delivery; recovery on restart; before/after flight audit; two passengers racing for the last seat (only one wins) |
+| T6 | Authorization | Passenger blocked from OCC pages and actions; passenger can't view or rebook another passenger's booking; anonymous users redirected; POST without a CSRF token rejected; login `next` links cannot redirect to another site |
 | T7 | Error / failure | Sabre timeout then reconciliation; stale results preserve confirmation; Sabre outage opens breaker; seat loss rejected; safe 404 page |
 | T8 | Non-functional | NFR-PERF-01 with 503 passengers / 1,006 messages; security headers present |
 
-The final portfolio records the observed results of the 31-test run. `pytest -s` prints the measured notification latency for a new run.
+The final portfolio records the observed results of the 38-test run. `pytest -s` prints the measured notification latency for a new run.
 
 ---
 
@@ -157,6 +157,10 @@ Three more defects in the generated code were found in a later Codex review and 
 4. **A late reconciliation could overwrite a confirmed booking.** *Fix:* status changes are allowed only while a request is still pending. *Test:* `test_T7_stale_reconciliation_results_leave_confirmation_intact`.
 5. **An alert could be lost if the app stopped before sending it.** *Fix:* unsent outbox events are replayed at start-up. *Test:* `test_T5_startup_dispatches_committed_alert_after_interruption`.
 6. **The override audit lacked before and after values**, which FR-FS-06 requires. *Fix:* status, gate, delay and departure are recorded before and after the change. *Test:* `test_T5_flight_audit_records_before_and_after_status`.
+
+A security review prompt then found a seventh:
+
+7. **Open redirect after login.** The `next` check blocked `//evil.com` but not `/\evil.com`, which browsers also treat as another site. *Fix:* normalise backslashes and require a plain local path. *Test:* `test_T6_login_next_parameter_cannot_redirect_off_site` (3 of its 5 cases fail on the old code).
 
 ---
 
