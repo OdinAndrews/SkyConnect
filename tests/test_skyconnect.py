@@ -435,3 +435,26 @@ def test_T8_security_headers_present(client):
     assert "default-src 'self'" in r.headers["Content-Security-Policy"]
     assert r.headers["X-Frame-Options"] == "DENY"
     assert r.headers["X-Content-Type-Options"] == "nosniff"
+
+
+# --- Added after the security review (prompt 10) -----------------------------------
+
+@pytest.mark.parametrize("target", ["//evil.example/x", "/\\evil.example/x", "/\\/evil.example",
+                                    "https://evil.example", "/%5Cevil.example"])
+def test_T6_login_next_parameter_cannot_redirect_off_site(client, target):
+    from conftest import csrf
+    token = csrf(client, "/login?next=" + target)
+    r = client.post("/login?next=" + target, data={"username": "maria.d",
+                    "password": "Passenger#2026", "csrf_token": token})
+    assert r.status_code == 302
+    loc = r.headers["Location"]
+    assert loc in ("/", "http://localhost/"), f"redirected off-site to {loc!r}"
+
+
+def test_T6_login_next_parameter_keeps_safe_local_path(client):
+    from conftest import csrf
+    token = csrf(client, "/login?next=/passenger")
+    r = client.post("/login?next=/passenger", data={"username": "maria.d",
+                    "password": "Passenger#2026", "csrf_token": token})
+    assert r.headers["Location"].endswith("/passenger")
+

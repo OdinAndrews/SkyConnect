@@ -27,6 +27,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         REBOOK_DELAY_THRESHOLD_MIN=60,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        # Set SKYCONNECT_HTTPS=1 when served over HTTPS so the cookie is never sent in clear text.
+        SESSION_COOKIE_SECURE=os.environ.get("SKYCONNECT_HTTPS") == "1",
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
         SABRE_BREAKER_THRESHOLD=3,
         SABRE_BREAKER_COOLDOWN_S=30.0,

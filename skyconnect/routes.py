@@ -4,6 +4,7 @@ import logging
 import secrets
 import uuid
 from functools import wraps
+from urllib.parse import urlsplit
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template,
                    request, session, url_for)
@@ -53,10 +54,20 @@ def role_required(*roles):
 
 
 def _safe_next(target: str | None) -> str | None:
-    # Only allow same-site relative paths, to prevent open redirects.
-    if target and target.startswith("/") and not target.startswith("//"):
-        return target
-    return None
+    """Allow only same-site relative paths, to prevent open redirects.
+
+    Browsers treat a backslash like a slash, so "/\\evil.com" means "//evil.com"
+    (another site). Normalise backslashes first, then require a plain path with
+    no scheme or host.
+    """
+    if not target:
+        return None
+    normalised = target.replace("\\", "/")
+    parts = urlsplit(normalised)
+    if (parts.scheme or parts.netloc or not normalised.startswith("/")
+            or normalised.startswith("//") or any(ord(c) < 32 for c in normalised)):
+        return None
+    return normalised
 
 
 # --- authentication -------------------------------------------------------------

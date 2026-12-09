@@ -1,2 +1,4 @@
-Flask>=3.0,<4
-pytest>=8
+# Pinned to the versions the tests were verified with (OWASP A06: vulnerable components).
+Flask==3.1.3
+Werkzeug==3.1.9
+pytest==9.2.0
