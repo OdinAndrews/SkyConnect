@@ -458,3 +458,38 @@ def test_T6_login_next_parameter_keeps_safe_local_path(client):
                     "password": "Passenger#2026", "csrf_token": token})
     assert r.headers["Location"].endswith("/passenger")
 
+
+def test_T5_two_passengers_racing_for_last_seat_only_one_wins(app, db, sabre, fid):
+    """Two passengers submit at the same moment for the last seat on SC103."""
+    import threading
+    from conftest import login as do_login
+    sabre.execute("UPDATE SabreInventory SET seats_available = 1 WHERE flight_id = ?",
+                  (fid("SC103"),))
+    ops = app.test_client()
+    delay_sc101(ops, db, fid)
+
+    clients, forms = [], []
+    for user, ref in (("maria.d", "QX7RTA"), ("james.o", "QX8LMB")):
+        c = app.test_client()
+        do_login(c, user)
+        html = text(c.get(f"/passenger/booking/{ref}/alternatives"))
+        assert fid("SC103") in html  # both see the last seat on offer
+        clients.append((c, ref)); forms.append(idem_key(html))
+
+    start = threading.Barrier(2)
+    def submit(i):
+        c, ref = clients[i]
+        start.wait()
+        post(c, f"/passenger/booking/{ref}/rebook",
+             {"to_flight_id": fid("SC103"), "idempotency_key": forms[i]})
+    threads = [threading.Thread(target=submit, args=(i,)) for i in range(2)]
+    for t in threads: t.start()
+    for t in threads: t.join()
+
+    statuses = sorted(r[0] for r in db.execute("SELECT status FROM RebookingRequest"))
+    assert statuses == ["CONFIRMED", "FAILED"]
+    assert sabre.execute("SELECT seats_available FROM SabreInventory WHERE flight_id = ?",
+                         (fid("SC103"),)).fetchone()[0] == 0
+    on_sc103 = db.execute("SELECT COUNT(*) FROM Itinerary WHERE flight_id = ?",
+                          (fid("SC103"),)).fetchone()[0]
+    assert on_sc103 == 1  # exactly one passenger moved; the other kept their booking
