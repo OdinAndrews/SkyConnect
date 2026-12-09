@@ -2,6 +2,8 @@
 
 ECE 412 Final Group Assignment · Adric Lumma and Odin Andrews
 
+[![Tests](https://github.com/OdinAndrews/SkyConnect/actions/workflows/tests.yml/badge.svg)](https://github.com/OdinAndrews/SkyConnect/actions/workflows/tests.yml)
+
 A working local prototype of the **passenger disruption and rebooking workflow**:
 
 > OCC controller delays or cancels a flight → affected passengers notified (in their language) → passenger sees alternative flights with live seats → passenger rebooks → Sabre confirms → databases updated → confirmation displayed → full audit trail.
@@ -29,7 +31,7 @@ Each team member submits a peer evaluation separately, and the team keeps a back
 
 ## 1. Running it
 
-Requires Python 3.10+.
+Requires Python 3.10 or newer. Verified with Python 3.13 on Linux; the automated test run on GitHub also covers Windows.
 
 ```bash
 python -m venv .venv
@@ -73,6 +75,7 @@ python -m pytest -v
 8. **Failure handling.** As OCC, set Mock Sabre to `timeout`, then rebook a delayed passenger (for example `lucia.f`). The page says **Waiting for confirmation**, not "confirmed". Then set Sabre back to `normal` and click **Reconcile pending rebookings**. The request confirms, and exactly one seat is used. Setting `down` instead shows the "can't check availability" message. After 3 failures the circuit breaker opens.
 9. **Requirement traceability.** Follow `FR-PP-04` in the matrix below to the rebooking service and the T3 acceptance and T7 reconciliation tests. Show the itinerary and Sabre reference in the UI.
 10. **AI-generated defect.** Show the missing-CSRF-token issue in Section 6, the fresh token issued in `routes.py` at sign-in, and the T3 workflow and T6 CSRF test results.
+11. **Phone layout (optional).** Narrow the browser window to phone width (or use the browser's device toolbar): the passenger pages stack into cards and every button stays reachable.
 
 ---
 
@@ -106,7 +109,7 @@ The final portfolio records the local implementation updates to ADR-02 and ADR-0
 
 | Req ID | Requirement | Feature implemented | Component | Test / evidence | Status |
 |---|---|---|---|---|---|
-| FR-PP-01 | Flight companion view | *My trips* card: status, estimated time, gate | Passenger UI, Flight Status | T3 | Partially Implemented (web, not mobile) |
+| FR-PP-01 | Flight companion view | *My trips* card: status, estimated time, gate; responsive layout tested at 380 px phone width | Passenger UI, Flight Status | T3; [phone screenshots](docs/screenshots/) | Partially Implemented (responsive web, no native app) |
 | FR-PP-02 | Notify affected passengers | Delay, cancel and gate events create notifications for eligible channels | Notifications, outbox | T3, T5 dedup/recovery, T8 | Partially Implemented (in-app and mock email only) |
 | FR-PP-03 | In-app rebooking options | Alternatives page | Rebooking service | T3 | Partially Implemented (no vouchers/lounge) |
 | FR-PP-04 | Rebooking without an agent | Self-service rebook with Sabre confirmation | Rebooking saga, Sabre adapter | T3, T5, T7 | Implemented |
@@ -184,6 +187,12 @@ skyconnect/
     sabre_adapter.py       Sabre adapter, failure injection, circuit breaker
     audit.py, errors.py
   templates/, static/      UI
-tests/                     pytest suite (T1–T8)
-docs/screenshots/          walkthrough screenshots
+tests/                     pytest suite (T1–T8), 38 tests
+docs/
+  final-diagrams.md        editable Mermaid diagrams of the prototype
+  final-planning.md        product backlog, sprint plan, timeline and budget
+  diagrams/assignment3/    Assignment 3 draw.io sources and PNG exports
+  previous-assignments/    earlier SkyConnect reports (PDF)
+  screenshots/             desktop and phone walkthrough screenshots
+.github/workflows/         automatic test run on every push (Linux and Windows)
 ```
